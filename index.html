@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>星降る月のオルゴール</title>
+
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+  <script>
+    // 月と星の回転を制御する
+    AFRAME.registerComponent('music-box', {
+      init: function () {
+        this.playing = false;
+
+        const button = document.querySelector('#button');
+        const moon = document.querySelector('#moon');
+        const stars = document.querySelector('#stars');
+
+        button.addEventListener('click', () => {
+          this.playing = !this.playing;
+
+          if (this.playing) {
+            button.setAttribute('color', '#FFD700');
+          } else {
+            button.setAttribute('color', '#C48A00');
+          }
+        });
+      },
+
+      tick: function (time, delta) {
+        if (!this.playing) return;
+
+        // 月の自転
+        const moon = document.querySelector('#moon');
+        moon.object3D.rotation.y += delta * 0.0004;
+
+        // 星の公転
+        const stars = document.querySelector('#stars');
+        stars.object3D.rotation.y += delta * 0.0007;
+      }
+    });
+
+
+    // 三日月の形を作る
+    AFRAME.registerComponent('crescent', {
+      init: function () {
+        const shape = new THREE.Shape();
+
+        const outerR = 0.55;
+        const innerR = 0.50;
+        const offset = 0.27;
+
+        const x = (outerR * outerR
+                 - innerR * innerR
+                 + offset * offset) / (2 * offset);
+
+        const y = Math.sqrt(outerR * outerR - x * x);
+
+        const outerAngle = Math.atan2(y, x);
+        const innerAngle = Math.atan2(y, x - offset);
+
+        // 外側の曲線
+        for (let i = 0; i <= 60; i++) {
+          const a = outerAngle
+                  + (Math.PI * 2 - 2 * outerAngle) * i / 60;
+
+          const px = Math.cos(a) * outerR;
+          const py = Math.sin(a) * outerR;
+
+          if (i === 0) {
+            shape.moveTo(px, py);
+          } else {
+            shape.lineTo(px, py);
+          }
+        }
+
+        // 内側の曲線
+        for (let i = 0; i <= 60; i++) {
+          const a = -innerAngle
+                  - (Math.PI * 2 - 2 * innerAngle) * i / 60;
+
+          shape.lineTo(
+            offset + Math.cos(a) * innerR,
+            Math.sin(a) * innerR
+          );
+        }
+
+        shape.closePath();
+
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+          depth: 0.08,
+          bevelEnabled: true,
+          bevelThickness: 0.02,
+          bevelSize: 0.02,
+          bevelSegments: 3
+        });
+
+        const material = new THREE.MeshStandardMaterial({
+          color: '#FFD700',
+          metalness: 0.6,
+          roughness: 0.25,
+          side: THREE.DoubleSide
+        });
+
+        this.el.setObject3D(
+          'mesh',
+          new THREE.Mesh(geometry, material)
+        );
+      }
+    });
+
+
+    // 星形を作る
+    AFRAME.registerComponent('star-shape', {
+      init: function () {
+        const shape = new THREE.Shape();
+
+        for (let i = 0; i < 10; i++) {
+          const angle = i * Math.PI / 5 - Math.PI / 2;
+          const radius = i % 2 === 0 ? 0.13 : 0.055;
+
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+
+          if (i === 0) {
+            shape.moveTo(x, y);
+          } else {
+            shape.lineTo(x, y);
+          }
+        }
+
+        shape.closePath();
+
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+          depth: 0.035,
+          bevelEnabled: true,
+          bevelSize: 0.01,
+          bevelThickness: 0.01
+        });
+
+        const material = new THREE.MeshStandardMaterial({
+          color: '#FFF2A8',
+          emissive: '#FFBB33',
+          emissiveIntensity: 0.45,
+          side: THREE.DoubleSide
+        });
+
+        this.el.setObject3D(
+          'mesh',
+          new THREE.Mesh(geometry, material)
+        );
+      }
+    });
+  </script>
+</head>
+
+<body>
+
+<a-scene
+  music-box
+  background="color: #080D25"
+  cursor="rayOrigin: mouse"
+  raycaster="objects: .clickable">
+
+  <!-- カメラ -->
+  <a-entity
+    camera
+    position="0 1.5 4"
+    look-controls>
+  </a-entity>
+
+
+  <!-- 星空の背景 -->
+  <a-sky color="#080D25"></a-sky>
+
+
+  <!-- 床 -->
+  <a-plane
+    position="0 -0.02 0"
+    rotation="-90 0 0"
+    width="20"
+    height="20"
+    color="#151A39">
+  </a-plane>
+
+
+  <!-- オルゴール全体 -->
+  <a-entity position="0 0 -1">
+
+
+    <!-- 台座 -->
+    <a-cylinder
+      position="0 0.3 0"
+      radius="0.95"
+      height="0.6"
+      color="#18244F">
+    </a-cylinder>
+
+
+    <!-- 台座の金色のふち -->
+    <a-cylinder
+      position="0 0.61 0"
+      radius="0.96"
+      height="0.08"
+      color="#D4AF37">
+    </a-cylinder>
+
+
+    <!-- ドーム内の床 -->
+    <a-cylinder
+      position="0 0.66 0"
+      radius="0.88"
+      height="0.05"
+      color="#26366B">
+    </a-cylinder>
+
+
+    <!-- 三日月 -->
+    <a-entity
+      id="moon"
+      position="0 1.15 0"
+      scale="0.75 0.75 0.75"
+      crescent>
+    </a-entity>
+
+
+    <!-- 星の回転グループ -->
+    <a-entity id="stars" position="0 1.15 0">
+
+      <a-entity
+        star-shape
+        position="0.63 0.18 0"
+        scale="0.8 0.8 0.8">
+      </a-entity>
+
+      <a-entity
+        star-shape
+        position="-0.58 0.25 0"
+        scale="0.7 0.7 0.7">
+      </a-entity>
+
+      <a-entity
+        star-shape
+        position="0.35 -0.38 0"
+        scale="0.65 0.65 0.65">
+      </a-entity>
+
+      <a-entity
+        star-shape
+        position="-0.35 -0.35 0"
+        scale="0.8 0.8 0.8">
+      </a-entity>
+
+      <a-entity
+        star-shape
+        position="0 0.50 0"
+        scale="0.65 0.65 0.65">
+      </a-entity>
+
+    </a-entity>
+
+
+    <!-- 透明なガラスドーム（半球） -->
+    <a-sphere
+      position="0 0.69 0"
+      radius="0.90"
+      theta-length="90"
+      material="
+        color: #B8E8FF;
+        transparent: true;
+        opacity: 0.15;
+        side: double;
+        depthWrite: false">
+    </a-sphere>
+
+
+    <!-- 再生・停止ボタン -->
+    <a-cylinder
+      id="button"
+      class="clickable"
+      position="0 0.32 0.93"
+      rotation="90 0 0"
+      radius="0.16"
+      height="0.08"
+      color="#C48A00">
+    </a-cylinder>
+
+
+    <!-- ボタン中央の装飾 -->
+    <a-sphere
+      position="0 0.32 0.985"
+      radius="0.065"
+      color="#FFF2A8">
+    </a-sphere>
+
+  </a-entity>
+
+
+  <!-- ライト -->
+  <a-light
+    type="ambient"
+    color="#FFFFFF"
+    intensity="0.8">
+  </a-light>
+
+  <a-light
+    type="point"
+    position="2 4 3"
+    color="#FFE7A3"
+    intensity="1.5">
+  </a-light>
+
+</a-scene>
+
+</body>
+</html>
